@@ -55,6 +55,10 @@ export class Item extends Stateful {
     return []
   }
 
+  getCollisionPoints (beam, path, intersections) {
+    return [...new Set(intersections.map((intersection) => intersection.point))]
+  }
+
   getCompoundPath () {
     return new CompoundPath({
       // Must explicitly add insert: false for clone

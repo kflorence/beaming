@@ -115,6 +115,19 @@ export class Beam extends Item {
     return step
   }
 
+  getCollisionPoints (beam, path, intersections) {
+    const points = super.getCollisionPoints(...arguments)
+
+    // Handle the edge case of colliding with a beam with a single, isolated path item.
+    // This will happen in the case of a portal exit collision, for example.
+    if (!points.length && !beam.equals(this)) {
+      return this.getSteps()
+        .map((step) => step.point).filter((point) => path.segments.some((segment) => fuzzyEquals(point, segment.point)))
+    }
+
+    return points
+  }
+
   getCollisions () {
     return this.getStep()?.state.get(StepState.Collisions) ?? []
   }
@@ -605,41 +618,25 @@ export class Beam extends Item {
   #getCollisions (items, currentStep, nextStep) {
     const segments = [currentStep.point, nextStep.point]
     const path = new Path({ segments })
-    const firstPoint = segments[0]
+    const firstPoint = path.firstSegment.point
     return items
       .map((item) => {
-        const points = []
         const intersections = path.getIntersections(
           item.getCompoundPath(),
           // Ignore first point from self which will always collide
-          (curveLocation) => !(item === this && curveLocation.point.equals(firstPoint))
+          (curveLocation) => !(item.equals(this) && curveLocation.point.equals(firstPoint))
         )
 
-        points.push(...new Set(intersections.map((intersection) => intersection.point)))
-
-        // Handle the edge case of colliding with a beam with a single, isolated path item.
-        // This will happen in the case of a portal exit collision, for example.
-        if (!points.length && item.type === Item.Types.Beam && item !== this) {
-          points.push(
-            ...item.getSteps().map((step) => step.point)
-              .filter((point) => segments.some((segment) => fuzzyEquals(point, segment)))
-          )
-        }
-
         // Sort collision points by distance from origin point (closest collision points first)
-        points.sort(getDistance(firstPoint))
-
+        const points = item.getCollisionPoints(this, path, intersections).sort(getDistance(firstPoint))
         return { points, item }
       })
       .filter((result) => result.points.length)
       .sort((a, b) => {
         // Sort items returned by proximity to starting point
         const distance = getDistance(firstPoint)(a.points[0], b.points[0])
-        if (distance === 0 || [a, b].some((collision) => collision.item.type === Item.Types.Reflector)) {
+        if (distance === 0) {
           // If two items are an equal distance away, sort by sort order as defined on item
-          // NOTE: reflector collisions also end up here because the beam will always collide with the reflector first
-          // before colliding with any other beam that has already collided with the reflector -- but we want to handle
-          // the beam collisions first.
           return a.item.sortOrder - b.item.sortOrder
         }
 
