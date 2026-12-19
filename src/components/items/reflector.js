@@ -41,6 +41,12 @@ export class Reflector extends movable(rotatable(Item)) {
     ]
   }
 
+  getCollisionPoints () {
+    // Always use the center point of the item as collision point. This will ensure beams that have already collided
+    // with the reflector will be evaluated first when evaluating collisions.
+    return [this.center]
+  }
+
   getSide (point) {
     // Returns the side of the reflector the point is on (0, 1, or -1)
     return getPosition(this.midLine(), point)

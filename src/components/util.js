@@ -212,7 +212,7 @@ export function getConvertedDirection (direction, toPaperJs = true) {
 }
 
 export function getDistance (point) {
-  return (a, b) => a.subtract(point).length - b.subtract(point).length
+  return (a, b) => a.subtract(point).round().length - b.subtract(point).round().length
 }
 
 export function getKey () {
